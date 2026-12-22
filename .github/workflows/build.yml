@@ -1,0 +1,48 @@
+name: Build APK
+on: [push, workflow_dispatch]
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.5'
+      - name: Apply patches (order matters)
+        run: |
+          unzip -o NFS2SE_changes.zip
+          unzip -o NFS2SE_horplus.zip
+          rm -f src/Android/app/src/main/res/mipmap-ldpi/nfs2se.png
+      - name: Get SDL2
+        run: |
+          rm -rf src/Android/app/jni/SDL
+          git clone --depth 1 -b release-2.30.9 https://github.com/libsdl-org/SDL src/Android/app/jni/SDL
+      - name: Prepare Android project
+        working-directory: src/Android
+        run: |
+          sed 's/@VERSION@/1.0/' app/src/main/AndroidManifest.xml.in > app/src/main/AndroidManifest.xml
+          rm -f build.gradle settings.gradle gradle.properties
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          include ':app'
+          EOF
+          cat > build.gradle <<'EOF'
+          buildscript {
+              repositories { google(); mavenCentral() }
+              dependencies { classpath 'com.android.tools.build:gradle:8.1.1' }
+          }
+          allprojects { repositories { google(); mavenCentral() } }
+          EOF
+      - name: Build
+        run: gradle -p src/Android assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NFS2SE-apk
+          path: src/Android/app/build/outputs/apk/debug/*.apk
