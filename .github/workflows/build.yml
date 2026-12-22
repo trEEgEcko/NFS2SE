@@ -19,6 +19,7 @@ jobs:
         run: |
           unzip -o NFS2SE_changes.zip
           unzip -o NFS2SE_horplus.zip
+          unzip -o NFS2SE_update.zip
           rm -f src/Android/app/src/main/res/mipmap-ldpi/nfs2se.png
       - name: Get SDL2
         run: |
